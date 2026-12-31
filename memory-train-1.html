@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le train et le memory de Jean</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Comic Sans MS","Chalkboard SE",system-ui,sans-serif;background:#dff3ff;color:#1f2a44;text-align:center}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:1.8rem;margin:8px 0}
+button{font:inherit;font-size:1.3rem;border:0;border-radius:20px;padding:14px 18px;margin:6px;background:#fff;color:#1f2a44;box-shadow:0 5px 0 #9cc7e0;cursor:pointer;min-height:60px}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #9cc7e0}
+.menu button{display:block;width:100%;margin:12px 0;font-size:1.5rem}
+.card{background:#fff;border-radius:28px;padding:18px;margin:10px 0}
+.big{font-size:6rem;line-height:1.2}
+.word{font-size:3rem;font-weight:bold}
+.tr{color:#e0462f}
+.choices{display:flex;justify-content:center;gap:8px}
+.choices button{flex:1;font-size:1.8rem}
+.choices span{display:block;font-size:4rem}
+.ok{background:#2e9e5b;color:#fff}
+#stars{font-size:1.4rem}
+#msg{font-size:1.4rem;min-height:2em}
+audio{width:100%;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🚂 Le petit train de Jean</h1>
+<div id="stars"></div>
+<div id="app"></div>
+</main>
+<script>
+const app=document.getElementById('app');
+let stars=0;
+try{stars=+localStorage.getItem('stars')||0}catch(e){}
+function showStars(){document.getElementById('stars').textContent='⭐ '+stars}
+function addStar(){stars++;try{localStorage.setItem('stars',stars)}catch(e){}showStars()}
+
+function say(text,rate=.7){
+  if(!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='fr-FR';u.rate=rate;
+  const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('fr'));
+  if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+const mix=a=>[...a].sort(()=>Math.random()-.5);
+const color=w=>w.replace(/tr/gi,m=>'<span class="tr">'+m+'</span>');
+
+const CHEERS=['Bravo Jean ! 🎉','Super, Jean ! 🌟','Tu es un champion, Jean ! 🏆','Génial, Jean ! 🚀','Continue comme ça, Jean ! 💪'];
+const cheer=()=>CHEERS[Math.floor(Math.random()*CHEERS.length)];
+
+const YES=[['train','🚂'],['tracteur','🚜'],['trompette','🎺'],['trésor','💎'],['trottinette','🛴'],['citron','🍋'],['montre','⌚'],['fenêtre','🪟'],['tram','🚊'],['trophée','🏆'],['trèfle','🍀'],['trousse','👝'],['trombone','📎'],['truite','🐟'],['trois','3️⃣'],['quatre','4️⃣'],['lettre','✉️'],['mètre','📏'],['monstre','👾'],['astronaute','🧑‍🚀'],['théâtre','🎭'],['huître','🦪'],['trou','🕳️']];
+const NO=[['crabe','🦀'],['crayon','🖍️'],['crocodile','🐊'],['croissant','🥐'],['ballon','🎈'],['chat','🐱'],['lune','🌙'],['maison','🏠']];
+
+
+const EASY=NO.filter(c=>!c[0].startsWith('cr'));
+const CR=[['crabe','🦀'],['crayon','🖍️'],['crocodile','🐊'],['croissant','🥐'],['croix','❌'],['cri','😱'],['crevette','🦐'],['cravate','👔'],['crapaud','🐸']];
+const TRAIN=[{n:3,traps:()=>mix(EASY).slice(0,3)},{n:4,traps:()=>[...mix(CR).slice(0,3),...mix(EASY).slice(0,2)]},{n:5,traps:()=>[...mix(CR).slice(0,6),...mix(EASY).slice(0,1)]}];
+const PAIRS_BY_LEVEL=[3,6,8];
+const back='<button id="home">🏠 Menu</button>';
+
+function home(){
+  const row=(g,t)=>`<div class="card"><p class="word" style="font-size:1.6rem">${t}</p>${[1,2,3].map(n=>`<button id="${g}${n}">${'⭐'.repeat(n)}<br>Niveau ${n}</button>`).join('')}</div>`;
+  app.innerHTML='<p class="word" style="font-size:1.5rem">Coucou Jean ! 👋</p>'+row('t','🚂 Le train')+row('m','🧩 Le memory');
+  [1,2,3].forEach(n=>{document.getElementById('t'+n).onclick=()=>train(n-1);document.getElementById('m'+n).onclick=()=>memory(n-1)});
+}
+function win(level,game){
+  addStar();
+  const last=level===2;
+  document.getElementById('end').innerHTML=(last?'<p class="word">🏆 Champion Jean !</p>':'<button id="next">➡️ Niveau suivant</button>')+'<button id="again">🔁 Rejouer</button>';
+  if(!last)document.getElementById('next').onclick=()=>game(level+1);
+  document.getElementById('again').onclick=()=>game(level);
+}
+const grid=(cards,cols,face)=>`<div style="display:grid;grid-template-columns:repeat(${cols},1fr)">${cards.map((c,i)=>`<button id="c${i}" style="font-size:2.6rem;margin:4px;padding:10px 0;min-height:80px">${face(c)}</button>`).join('')}</div>`;
+const card=i=>document.getElementById('c'+i);
+
+function train(level){
+  const L=TRAIN[level],good=mix(YES).slice(0,L.n),cards=mix([...good,...L.traps()]),loaded=[];
+  const wagons=()=>'🚂 '+good.map((_,i)=>loaded[i]?loaded[i][1]:'⬜').join(' ');
+  app.innerHTML=`<p id="msg">Niveau ${level+1} : Jean, trouve les mots avec « tr » !</p><div class="card" style="font-size:2rem" id="w">${wagons()}</div>${grid(cards,3,c=>c[1])}<div id="end"></div>${back}`;
+  const m=document.getElementById('msg');
+  cards.forEach((c,i)=>card(i).onclick=()=>{
+    if(loaded.includes(c)||loaded.length===L.n){say(c[0]);return}
+    if(!good.includes(c)){m.textContent=`« ${c[0]} » : pas de « tr ». Essaie encore, Jean ! 💪`;say(c[0]+'. Essaie encore, Jean !');return}
+    loaded.push(c);card(i).classList.add('ok');document.getElementById('w').textContent=wagons();
+    const full=loaded.length===L.n,t=full?'Le train est plein. Bravo Jean !':cheer();
+    m.textContent=`${c[0]} ! ${t}`;say(c[0]+'. '+t);
+    if(full)win(level,train);
+  });
+  document.getElementById('home').onclick=home;
+  say('Jean, trouve les mots où tu entends te, re.');
+}
+
+function memory(level){
+  const n=PAIRS_BY_LEVEL[level],cards=mix(mix(YES).slice(0,n).flatMap(c=>[c,c]));
+  let open=[],found=0;
+  app.innerHTML=`<p id="msg">Niveau ${level+1} : Jean, trouve les paires et dis le mot !</p>${grid(cards,level?4:3,()=>'❓')}<div id="end"></div>${back}`;
+  const m=document.getElementById('msg');
+  cards.forEach((c,i)=>card(i).onclick=()=>{
+    if(open.length===2||open.includes(i)||card(i).classList.contains('ok'))return;
+    card(i).textContent=c[1];say(c[0]);open.push(i);
+    if(open.length<2)return;
+    const [x,y]=open;
+    if(cards[x]===cards[y]){
+      card(x).classList.add('ok');card(y).classList.add('ok');open=[];found++;
+      m.textContent=`${c[0]} ! ${cheer()}`;
+      if(found===n){m.textContent='Toutes les paires ! Bravo Jean ! 🏆';say(c[0]+'. Bravo Jean !');win(level,memory)}
+    }else{
+      m.textContent='Cherche encore, Jean ! 👀';
+      setTimeout(()=>{if(m.isConnected){card(x).textContent=card(y).textContent='❓';open=[]}},1400);
+    }
+  });
+  document.getElementById('home').onclick=home;
+}
+showStars();home();
+</script>
+</body>
+</html>
